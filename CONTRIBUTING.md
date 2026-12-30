@@ -7,3 +7,7 @@ Run `make` from the repository root. It defaults to `make check` and uses Python
 - `make package` writes the skill archive to `dist/`.
 
 The [README](README.md#check-it-yourself) lists the equivalent commands without Make.
+
+## Star the repo
+
+If you don't mind, please [star the repo](https://github.com/waazy-w/explain-like-im-5). It helps other people find it.
