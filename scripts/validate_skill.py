@@ -48,8 +48,36 @@ def _parse_frontmatter(text: str) -> tuple[dict[str, str], str]:
     return fields, "\n".join(lines[end + 1 :]).strip()
 
 
+def _without_fenced_code(text: str) -> str:
+    """Keep prose, skipping backtick and tilde fenced code blocks."""
+    fence = None
+    lines = []
+    for line in text.splitlines():
+        match = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
+        if fence is None:
+            if match:
+                marker, info = match.groups()
+                # A backtick fence's info string cannot contain backticks.
+                if marker[0] != "`" or "`" not in info:
+                    fence = marker
+                    lines.append("")
+                    continue
+            lines.append(line)
+        else:
+            if match:
+                marker, rest = match.groups()
+                if (
+                    marker[0] == fence[0]
+                    and len(marker) >= len(fence)
+                    and not rest.strip(" \t")
+                ):
+                    fence = None
+            lines.append("")
+    return "\n".join(lines)
+
+
 def _check_links(path: Path, root: Path, errors: list[str]) -> None:
-    text = path.read_text(encoding="utf-8")
+    text = _without_fenced_code(path.read_text(encoding="utf-8"))
     targets = re.findall(r"!?\[[^\]]*\]\(([^)]+)\)", text)
     targets += re.findall(r'<img[^>]+src="([^"]+)"', text)
     for raw in targets:

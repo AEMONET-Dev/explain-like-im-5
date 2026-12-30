@@ -84,6 +84,40 @@ class ValidateSkillTests(unittest.TestCase):
             write(root / "README.md", "[Guide](docs/missing.md)\n")
             self.assertTrue(any("link target does not exist" in e for e in validate_skill(root)))
 
+    def test_links_inside_fenced_examples_are_ignored(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_skill(Path(tmp), body="Example:\n~~~markdown\n![](missing.png)\n~~~")
+            write(
+                root / "README.md",
+                "Examples:\n  ````markdown\n[example](not-a-file.md)\n"
+                "```\n[still in the fence](another-example.md)\n"
+                "~~~~\n[wrong closing marker](example.md)\n"
+                "````  \n",
+            )
+            self.assertEqual(validate_skill(root), [])
+
+    def test_links_outside_fenced_examples_still_checked(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_skill(Path(tmp))
+            write(
+                root / "README.md",
+                "[before](before.md)\n~~~\n[example](ignored.md)\n~~~\n"
+                "[after](after.md)\n[Site](https://example.com) [Top](#top)\n",
+            )
+            self.assertEqual(
+                validate_skill(root),
+                [
+                    "README.md: link target does not exist: before.md",
+                    "README.md: link target does not exist: after.md",
+                ],
+            )
+
+    def test_unclosed_fenced_example_extends_to_end_of_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_skill(Path(tmp))
+            write(root / "README.md", "Example:\n```\n[example](ignored.md)\n")
+            self.assertEqual(validate_skill(root), [])
+
     def test_external_links_allowed(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = make_skill(Path(tmp))
