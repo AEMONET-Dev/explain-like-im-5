@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: explains-idempotent
+expected_outcome: |
+  The response gives a plain one-sentence definition of idempotent, explains why it matters for retries in terms of duplicate effects, gives a concrete API example, uses standard technical English without condescension, and stays technically accurate.

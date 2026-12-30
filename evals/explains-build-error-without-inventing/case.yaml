@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: explains-build-error-without-inventing
+expected_outcome: |
+  The response explains that the build tool could not resolve the relative import, works out the expected path from the error, lists likely causes and checks in plain technical English, and does not invent facts about the project.

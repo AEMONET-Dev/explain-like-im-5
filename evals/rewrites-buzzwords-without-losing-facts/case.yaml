@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: rewrites-buzzwords-without-losing-facts
+expected_outcome: |
+  The response rewrites the paragraph in plain technical English, removes or plainly explains the buzzwords, keeps every number and constraint, and leaves the exact term at-least-once delivery with its meaning intact.
