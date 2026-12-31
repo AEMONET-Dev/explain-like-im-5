@@ -30,9 +30,58 @@ Record the following in a run manifest **before** requesting any responses:
 No model/provider snapshot is named here because none has been run. Pick one
 available to the experimenter, record its actual identifier, and keep it fixed
 for both conditions. If it changes before the paired run ends, repeat the
-pair with the same snapshot; don't compare different models.
+pair with the same snapshot; don't compare different models. The sampling
+and manual grading settings above apply to the explicit-context alternative;
+for the native runner, record its actual configuration and note any settings
+it does not expose.
 
-## Generate paired responses
+## Run the native comparison (recommended)
+
+Use Claude Code's [plugin eval runner](https://code.claude.com/docs/en/plugin-evals)
+with a version that supports it (see the linked requirements). Each case runs
+with the plugin loaded and again without it. The runner uses the checked-in
+prompts and graders.
+
+This checkout is a standalone skill, not a plugin with a manifest. If the
+runner cannot resolve it as a plugin, prepare a temporary plugin wrapper in
+the [documented plugin layout](https://code.claude.com/docs/en/plugins/create#plugin-layout)
+from a clean, pinned checkout, without changing the source skill or eval inputs:
+
+```bash
+plugin_dir="$(mktemp -d)"
+skill_dir="$plugin_dir/skills/explain-like-im-5"
+mkdir -p "$plugin_dir/.claude-plugin" "$skill_dir"
+printf '%s\n' '{"name":"explain-like-im-5"}' > "$plugin_dir/.claude-plugin/plugin.json"
+cp -R SKILL.md LICENSE references assets "$skill_dir/"
+cp -R evals "$plugin_dir/"
+cd "$plugin_dir"
+```
+
+From the resolvable plugin root, check its layout with
+`claude plugin validate .` before running evals. Set `EVAL_MODEL` and
+`JUDGE_MODEL` to the chosen fixed model identifiers, and `EVAL_COST_LIMIT_USD` to an approved
+list-price estimate ceiling. Run:
+
+```bash
+claude plugin eval . --ablation with-without \
+    --model "${EVAL_MODEL:?set the fixed generation model ID}" --runs 5 \
+    --judge-model "${JUDGE_MODEL:?set the fixed judge model ID}" \
+    --max-cost-usd "${EVAL_COST_LIMIT_USD:?set an approved cost ceiling}" --no-publish
+```
+
+See the [CLI options](https://code.claude.com/docs/en/plugins/cli-reference#plugin-eval).
+This is a paid model-and-judge run (30 planned generation runs plus judge
+calls); the cost limit is checked between runs and is not a hard spending
+cap. Review the plugin and suite before trusting the directory. This document
+has not executed that command. Confirm the report has both WITH and W/OUT
+for each case: if the plugin could not be resolved, a one-arm result is not
+an ablation. Use the native runner's per-run verdicts and per-case scores,
+record any failed, ungraded or partial runs explicitly, and keep its report
+local. Do not pool these results with the explicit-context alternative,
+which exposes the reference text directly instead of relying on native
+skill discovery.
+
+## Generate paired responses (explicit-context alternative)
 
 Use the following controlled **explicit-context** comparison. This evaluates
 the skill text, not an agent's automatic skill discovery or tool routing.
@@ -84,6 +133,8 @@ for case in sorted((root / "evals").iterdir()):
     if not case.is_dir():
         continue
     prompt = case / "prompt.md"
+    if not prompt.is_file():
+        continue
     graders = sorted((case / "graders").glob("*.md"))
     inputs = [*paths, prompt, case / "case.yaml", *graders]
     print(json.dumps({
@@ -104,7 +155,7 @@ unchanged. The generated JSON lines are an input manifest for any runner
 that accepts separate system and user messages, not a runner or an automated
 scorer.
 
-## Blind grading and aggregation
+## Blind grading and aggregation (explicit-context alternative)
 
 Give each completed answer an opaque random ID. Keep the condition/repeat
 mapping separate until all criteria have been scored. Shuffle answers across
@@ -145,13 +196,23 @@ document.
 
 ## Limitations
 
-Three narrowly scoped cases are a useful smoke test, not a representative
-sample of technical writing or proof of skill superiority. The idempotency
-case is close to an example in the skill itself, so its result may measure
-transfer of that example. A blinded judge can still infer a condition from
-answer style, and model-based grading can be inconsistent. Temperature zero
-does not guarantee determinism. Explicit reference injection tests exposure
-to skill material; it does not measure discovery, selective file reads, or
-the performance of Claude's native Skill tool. A native-harness comparison
-would be a separate experiment with fresh, matched profiles differing only
-in the installed skill.
+All three cases overlap the answers in the skill's own materials:
+
+- **Build error:** `references/examples.md` includes the error prompt verbatim
+  and a worked explanation and checks.
+- **Idempotency:** `SKILL.md` supplies the definition, why retries matter, and
+  concrete API examples that cover the answer.
+- **Buzzword rewrite:** `references/examples.md` includes the source paragraph
+  verbatim, a worked rewrite, and an explanation of the preserved constraints.
+
+The explicit-context skill-on arm therefore receives the answers, and the
+native with-plugin arm can access the same material if it opens the skill
+and references. This is answer leakage: a gain may show recall or transfer
+of worked answers rather than generalization to unfamiliar inputs. These
+are smoke/regression cases, not an independent held-out evaluation or proof
+of skill superiority. A separate held-out suite would be needed to test
+generalization. A blinded judge can still infer a condition from answer
+style, and model-based grading can be inconsistent. Temperature zero does
+not guarantee determinism. Explicit reference injection does not measure
+skill discovery or selective file reads; the native comparison measures a
+different condition.
